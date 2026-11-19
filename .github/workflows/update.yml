@@ -1,0 +1,29 @@
+name: Update Viber
+on:
+  schedule:
+    - cron: "0 12 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: update-viber
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: cachix/install-nix-action@v31
+      - run: nix shell nixpkgs#dpkg nixpkgs#jq -c bash scripts/update.sh
+      - run: nix flake check --print-build-logs
+      - name: Commit validated update
+        run: |
+          if git diff --quiet -- packages/release.json; then
+            exit 0
+          fi
+          version=$(nix eval --raw .#viber.version)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add packages/release.json
+          git commit -m "chore: update Viber to $version"
+          git push
